@@ -1,0 +1,62 @@
+services:
+  # php
+  php:
+    build:
+      context: .
+      dockerfile: ./docker/php/Dockerfile
+    container_name: php-mywinter
+    environment:
+      WEB_DOCUMENT_ROOT: /var/www/html/
+      PHP_MEMORY_LIMIT: 512M
+      PHP_UPLOAD_MAX_FILESIZE: 100M
+      PHP_POST_MAX_SIZE: 100M
+      # PHP_TIMEZONE: #### YOUR TIMEZONE ####
+    extra_hosts:
+      - host.docker.internal:host-gateway
+    volumes:
+      - ./:/var/www/html
+
+  # nginx
+  nginx:
+    build:
+      context: .
+      dockerfile: ./docker/nginx/Dockerfile
+    container_name: nginx-mywinter
+    ports:
+      - "8080:80"
+    volumes:
+      - ./:/var/www/html
+      - ./docker/nginx/conf.d/default.conf:/etc/nginx/conf.d/default.conf
+    depends_on:
+      - php
+
+  # node
+  node:
+    image: node:24-alpine
+    container_name: node-mywinter
+    working_dir: /var/www/html
+    ports:
+      - "5173:5173"  # Expose Vite dev server port
+    volumes:
+      - ./:/var/www/html
+    environment:
+      - HOST=0.0.0.0  # Allow external connections
+    command: sh -c "npm install && npm run dev"
+    depends_on:
+      - php
+
+  # mailpit - mail testing service
+  # mailpit:
+  #   image: axllent/mailpit
+  #   container_name: mailpit-mywinter
+  #   restart: unless-stopped
+  #   volumes:
+  #     - ./data:/data
+  #   ports:
+  #     - 8025:8025
+  #     - 1025:1025
+  #   environment:
+  #     MP_MAX_MESSAGES: 5000
+  #     MP_DATABASE: /data/mailpit.db
+  #     MP_SMTP_AUTH_ACCEPT_ANY: 1
+  #     MP_SMTP_AUTH_ALLOW_INSECURE: 1
